@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RADIO-NAVY • Player Público</title>
+  <meta name="description" content="Reproductor web público para RADIO-NAVY — comparte, incrusta y deja que tu audiencia escuche en vivo y canciones desde la web.">
+  <style>
+    :root{--bg:#071026;--card:#0d1630;--accent:#00c2a8;--muted:#9aa3b2}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#03040a,var(--bg));color:#eaf6f2}
+    .wrap{max-width:1000px;margin:28px auto;padding:18px}
+    .header{display:flex;align-items:center;gap:14px}
+    .logo{width:64px;height:64px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#2dd4bf);display:flex;align-items:center;justify-content:center;font-weight:800;color:#042825}
+    h1{margin:0;font-size:20px}
+    p.lead{color:var(--muted);margin:6px 0 12px}
+
+    .player{background:rgba(255,255,255,0.02);padding:16px;border-radius:14px;display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:center}
+    .controls{display:flex;flex-direction:column;gap:8px}
+    .big-btn{padding:12px 16px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--accent),#35e6c9);color:#042825;font-weight:700;cursor:pointer}
+    .small{padding:8px;border-radius:9px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .progress{height:8px;background:rgba(255,255,255,0.03);border-radius:8px;overflow:hidden}
+    .progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#6ef0d6,#00a38f)}
+    .meta{display:flex;flex-direction:column;gap:4px}
+    .meta .title{font-weight:700}
+    .playlist{list-style:none;padding:0;margin:0}
+    .playlist li{display:flex;justify-content:space-between;padding:10px;border-bottom:1px dashed rgba(255,255,255,0.03);cursor:pointer}
+    .embed{background:rgba(0,0,0,0.12);padding:10px;border-radius:8px;font-size:13px}
+    .share{display:flex;gap:8px;flex-wrap:wrap}
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+
+    @media (max-width:880px){.player{grid-template-columns:1fr;}.logo{width:56px;height:56px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="logo">N</div>
+      <div>
+        <h1>RADIO-NAVY — Reproductor público</h1>
+        <p class="lead">Comparte este reproductor con tu audiencia. Reproduce en vivo o canciones desde una lista pública.</p>
+      </div>
+    </div>
+
+    <div class="player" role="region" aria-label="Reproductor público de RADIO-NAVY">
+      <div>
+        <div class="controls">
+          <div style="display:flex;gap:8px;align-items:center">
+            <button id="playAll" class="big-btn">▶︎ Reproducir</button>
+            <button id="pauseAll" class="small">■ Pausar</button>
+            <button id="shuffle" class="small">🔀 Aleatorio</button>
+            <div style="margin-left:auto"><span id="liveIndicator" class="small">EN VIVO</span></div>
+          </div>
+
+          <div class="meta">
+            <div class="title" id="currentTitle">—</div>
+            <div id="currentArtist" style="color:var(--muted);font-size:14px">—</div>
+          </div>
+
+          <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+          <div style="display:flex;gap:8px;align-items:center">
+            <label style="color:var(--muted);font-size:13px">Vol</label>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="1" style="width:180px">
+            <button id="copyLink" class="small">Copiar enlace</button>
+          </div>
+
+          <div style="margin-top:8px">
+            <strong>Incrusta este reproductor</strong>
+            <div class="embed" id="embedCode">&lt;iframe src="https://tu-dominio.com/player.html" width="100%" height="120" frameborder="0"&gt;&lt;/iframe&gt;</div>
+            <button id="copyEmbed" class="small" style="margin-top:8px">Copiar código de incrustación</button>
+          </div>
+        </div>
+      </div>
+
+      <aside>
+        <h3 style="margin:0 0 8px 0">Lista pública</h3>
+        <ul id="playlist" class="playlist"></ul>
+
+        <div style="margin-top:12px">
+          <strong>Compartir</strong>
+          <div class="share" style="margin-top:8px">
+            <a id="tw" class="small" target="_blank" rel="noreferrer">Twitter</a>
+            <a id="fb" class="small" target="_blank" rel="noreferrer">Facebook</a>
+            <button id="whatsapp" class="small">WhatsApp</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <strong>Descargas</strong>
+          <p style="color:var(--muted);font-size:13px">Si los archivos permiten descarga, aparecerá el enlace.</p>
+        </div>
+      </aside>
+
+      <!-- Elemento de audio oculto para reproducción -->
+      <audio id="audio" preload="none" crossorigin="anonymous"></audio>
+    </div>
+
+    <footer>© RADIO-NAVY — Comparte y disfruta. Si deseas soporte de integración, te ayudo.</footer>
+  </div>
+
+  <script>
+    // Lista de pistas públicas: cada objeto puede tener: {title,artist,src,download,cover}
+    const tracks = [
+      {title:'Transmisión en vivo', artist:'RADIO-NAVY', src:'https://djnavy.radio12345.com/', live:true},
+      // Ejemplos de canciones mp3 (reemplaza con URLs reales accesibles desde web):
+      {title:'Canción 1', artist:'Artista A', src:'https://example.com/audio/cancion1.mp3', download:'https://example.com/audio/cancion1.mp3'},
+      {title:'Canción 2', artist:'Artista B', src:'https://example.com/audio/cancion2.mp3'}
+    ];
+
+    const playlistEl = document.getElementById('playlist');
+    const audio = document.getElementById('audio');
+    const currentTitle = document.getElementById('currentTitle');
+    const currentArtist = document.getElementById('currentArtist');
+    const bar = document.getElementById('bar');
+    const liveIndicator = document.getElementById('liveIndicator');
+
+    let index = 0;
+    let shuffled = false;
+
+    function renderPlaylist(){
+      playlistEl.innerHTML = '';
+      tracks.forEach((t,i)=>{
+        const li = document.createElement('li');
+        li.innerHTML = `<div><strong>${t.title}</strong><div style=\"color:var(--muted);font-size:13px\">${t.artist}</div></div>` +
+                       (t.download?`<div><a href=\"${t.download}\" download class=\"small\">⬇️</a></div>`:'');
+        li.addEventListener('click', ()=>{playIndex(i)});
+        playlistEl.appendChild(li);
+      });
+    }
+
+    function playIndex(i){
+      index = i;
+      const t = tracks[i];
+      if(t.live){
+        audio.src = t.src; audio.autoplay = true; audio.play().catch(()=>{});
+        liveIndicator.textContent = 'EN VIVO';
+      } else {
+        audio.src = t.src; audio.play().catch(()=>{});
+        liveIndicator.textContent = 'EN LISTA';
+      }
+      currentTitle.textContent = t.title;
+      currentArtist.textContent = t.artist;
+    }
+
+    document.getElementById('playAll').addEventListener('click', ()=>{ playIndex(index); });
+    document.getElementById('pauseAll').addEventListener('click', ()=>{ audio.pause(); });
+    document.getElementById('shuffle').addEventListener('click', ()=>{ shuffled = !shuffled; if(shuffled) shuffleTracks(); else renderPlaylist(); });
+
+    document.getElementById('volume').addEventListener('input', (e)=>{ audio.volume = e.target.value; });
+
+    audio.addEventListener('timeupdate', ()=>{
+      const p = (audio.currentTime / audio.duration) * 100 || 0;
+      bar.style.width = p + '%';
+    });
+
+    audio.addEventListener('ended', ()=>{
+      // si es radio en vivo, no pasar a la siguiente
+      if(tracks[index].live) return;
+      // avanzar
+      if(index < tracks.length - 1) playIndex(index+1);
+      else playIndex(0);
+    });
+
+    audio.addEventListener('error', ()=>{ liveIndicator.textContent = 'OFFLINE'; });
+
+    function shuffleTracks(){
+      for(let i = tracks.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [tracks[i], tracks[j]] = [tracks[j], tracks[i]];
+      }
+      renderPlaylist();
+    }
+
+    // Compartir
+    const pageUrl = location.href;
+    document.getElementById('tw').href = `https://twitter.com/intent/tweet?text=${encodeURIComponent('Sintoniza RADIO-NAVY: '+pageUrl)}`;
+    document.getElementById('fb').href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`;
+    document.getElementById('whatsapp').addEventListener('click', ()=>{ window.open('https://api.whatsapp.com/send?text='+encodeURIComponent('Escucha RADIO-NAVY: '+pageUrl)); });
+
+    // Copiar enlaces y embed
+    document.getElementById('copyLink').addEventListener('click', ()=>{
+      navigator.clipboard?.writeText(pageUrl).then(()=>alert('Enlace copiado')); 
+    });
+    document.getElementById('copyEmbed').addEventListener('click', ()=>{
+      const code = document.getElementById('embedCode').textContent;
+      navigator.clipboard?.writeText(code).then(()=>alert('Código de incrustación copiado'));
+    });
+
+    // Inicializar lista y mostrar primera pista
+    renderPlaylist();
+    // Por defecto mostrar la transmisión en vivo (índice 0)
+    playIndex(0);
+
+    // Nota: para que los archivos mp3 funcionen correctamente deben estar en un servidor con CORS configurado si se van a reproducir desde otro dominio.
+  </script>
+</body>
+</html>
